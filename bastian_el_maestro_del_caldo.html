@@ -1,0 +1,1711 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bastian: El Maestro del Caldo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        body {
+            font-family: 'Fredoka', sans-serif;
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(160deg, #0c4a6e 0%, #0284c7 45%, #f59e0b 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            color: #fff;
+        }
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 720px;
+            aspect-ratio: 4 / 5;
+            max-height: 82vh;
+            background: #475569;
+            border-radius: 1.25rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65), 0 0 0 4px #facc15, 0 0 0 8px #38bdf8;
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+        .btn-arcade {
+            background: linear-gradient(180deg, #facc15 0%, #eab308 100%);
+            color: #0f172a;
+            border: 3px solid #fef08a;
+            box-shadow: 0 5px 0 #a16207, 0 10px 18px rgba(0,0,0,0.35);
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+        .btn-arcade:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 7px 0 #a16207, 0 12px 22px rgba(0,0,0,0.4);
+        }
+        .btn-arcade:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #a16207, 0 4px 10px rgba(0,0,0,0.35);
+        }
+        .overlay-panel {
+            background: rgba(15, 23, 42, 0.89);
+            backdrop-filter: blur(8px);
+        }
+        .hud-pill {
+            background: rgba(15, 23, 42, 0.84);
+            border: 2px solid rgba(56, 189, 248, 0.65);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+        }
+    </style>
+</head>
+<body class="p-2 sm:p-3">
+
+    <!-- Barra superior -->
+    <div class="w-full max-w-[720px] flex items-center justify-between mb-2 px-1">
+        <div class="flex items-center gap-2">
+            <span class="text-xl sm:text-2xl">🇦🇷</span>
+            <h1 class="text-base sm:text-xl font-bold tracking-wide text-yellow-300 drop-shadow">
+                Bastian: El Maestro del Caldo
+            </h1>
+        </div>
+        <button id="btn-sound" class="hud-pill px-3 py-1 rounded-full text-xs sm:text-sm font-semibold hover:bg-slate-800 transition cursor-pointer">
+            🔊 Sonido: SÍ
+        </button>
+    </div>
+
+    <!-- Contenedor principal del juego -->
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- HUD en partida -->
+        <div id="hud" class="hidden absolute top-0 left-0 right-0 p-2 sm:p-3 flex flex-col gap-1.5 pointer-events-none z-10">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    <div class="hud-pill px-2.5 sm:px-3 py-1 rounded-full text-xs sm:text-sm font-bold text-sky-300">
+                        Nivel <span id="hud-level" class="text-white">1</span>/10
+                    </div>
+                    <div class="hud-pill px-2.5 sm:px-3 py-1 rounded-full text-xs sm:text-sm font-bold text-yellow-300">
+                        Pts: <span id="hud-score" class="text-white">0</span>
+                    </div>
+                </div>
+                <div class="hud-pill px-2.5 sm:px-3 py-1 rounded-full text-xs sm:text-sm font-bold text-emerald-300" id="hud-progress-pill">
+                    Caldeados: <span id="hud-progress" class="text-white">0/6</span>
+                </div>
+                <div class="hud-pill px-2.5 py-1 rounded-full text-sm sm:text-base flex items-center" id="hud-lives">
+                    ⚽⚽⚽⚽
+                </div>
+            </div>
+
+            <!-- Barra de vida del Gran Rey del Caldo (Nivel 10) -->
+            <div id="boss-hud" class="hidden w-[92%] mx-auto mt-1">
+                <div class="flex items-center justify-between text-[11px] sm:text-xs font-bold text-yellow-300 drop-shadow mb-0.5 px-1">
+                    <span>👑 GRAN REY DEL CALDO</span>
+                    <span id="boss-hp-text">36/36</span>
+                </div>
+                <div class="w-full h-4 bg-slate-900/95 rounded-full border-2 border-yellow-400 overflow-hidden p-0.5 shadow-lg">
+                    <div id="boss-bar" class="h-full bg-gradient-to-r from-red-600 via-orange-400 to-yellow-300 rounded-full transition-all duration-150" style="width: 100%;"></div>
+                </div>
+            </div>
+
+            <!-- Banner de aviso cuando llegan los amigos ayudantes -->
+            <div id="ally-banner" class="hidden mx-auto mt-1 bg-sky-500/95 text-slate-950 font-bold text-xs sm:text-sm px-4 py-1 rounded-full border-2 border-white shadow-lg animate-bounce">
+                🤝 ¡Se suma ayuda al barrio!
+            </div>
+        </div>
+
+        <!-- Pantalla de Inicio -->
+        <div id="screen-start" class="overlay-panel absolute inset-0 flex flex-col items-center justify-center p-5 text-center z-20">
+            <div class="mb-2 inline-flex items-center gap-2 bg-sky-500/25 border border-sky-300/60 rounded-full px-4 py-1 text-xs sm:text-sm font-semibold text-sky-200">
+                🇦🇷 ¡Edición Barrio Argentino • 10 Niveles! 🍲
+            </div>
+            <h2 class="text-3xl sm:text-4xl font-bold text-yellow-300 drop-shadow-lg mb-2 leading-tight">
+                BASTIAN:<br>EL MAESTRO DEL CALDO
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-200 max-w-md mb-3 leading-relaxed">
+                ¡Todo el barrio está obsesionado con el caldo! Defendé la calle junto a tus amigos <strong>Fideo #11</strong>, <strong>Tito #7</strong> y <strong>Pulpo #23</strong>, esquivá obstáculos y vencé al <strong>Gran Rey del Caldo</strong> en la batalla final del nivel 10.
+            </p>
+            <div class="mb-3 flex items-center gap-2 bg-slate-800/80 border border-slate-600 rounded-xl px-4 py-2 text-xs sm:text-sm">
+                <span class="text-sky-300 font-bold">Empezar en Nivel:</span>
+                <select id="level-select" class="bg-slate-900 text-yellow-300 font-bold px-2 py-1 rounded border border-sky-400/50 outline-none cursor-pointer">
+                    <option value="0">1 - El Barrio</option>
+                    <option value="1">2 - Conos</option>
+                    <option value="2">3 - Mesas (con Fideo #11)</option>
+                    <option value="3">4 - Tachos</option>
+                    <option value="4">5 - Carrito (con Tito #7)</option>
+                    <option value="5">6 - Árbitro</option>
+                    <option value="6">7 - Hora Pico (con Pulpo #23)</option>
+                    <option value="7">8 - Barrio Unido</option>
+                    <option value="8">9 - Previa Final (¡Trío Completo!)</option>
+                    <option value="9">10 - 👑 Gran Rey del Caldo (¡Todos!)</option>
+                </select>
+            </div>
+            <button id="btn-play" class="btn-arcade px-10 py-3 rounded-2xl text-xl font-bold tracking-wider uppercase mb-3 cursor-pointer">
+                ▶ JUGAR
+            </button>
+            <div class="grid grid-cols-2 gap-2.5 text-[11px] sm:text-xs text-slate-300 max-w-md w-full bg-slate-900/65 p-2.5 rounded-xl border border-slate-700 mb-3">
+                <div><span class="text-yellow-300 font-bold">PC:</span> Flechas / A-D o Mouse para moverse. Espacio / Clic para tirar caldo.</div>
+                <div><span class="text-sky-300 font-bold">Celular:</span> Arrastrá para mover o usá los botones de abajo.</div>
+            </div>
+            <div class="text-xs sm:text-sm font-bold text-yellow-300 bg-slate-900/80 border border-yellow-400/50 px-4 py-1.5 rounded-full shadow">
+                Creado por Bastian Gonzalez
+            </div>
+        </div>
+
+        <!-- Transición entre Niveles -->
+        <div id="screen-level" class="hidden overlay-panel absolute inset-0 flex flex-col items-center justify-center p-6 text-center z-20">
+            <div class="text-5xl mb-3 animate-bounce">🎉🍲</div>
+            <h2 id="level-title" class="text-2xl sm:text-4xl font-bold text-emerald-400 drop-shadow mb-2">
+                ¡Nivel 1 superado!
+            </h2>
+            <p id="level-desc" class="text-sm sm:text-lg text-sky-200 mb-5 max-w-md">
+                Preparando la próxima cuadra...
+            </p>
+            <div class="text-xs sm:text-sm font-semibold text-yellow-300 animate-pulse">
+                Siguiente nivel en breve...
+            </div>
+        </div>
+
+        <!-- Pantalla de Victoria Épica -->
+        <div id="screen-win" class="hidden overlay-panel absolute inset-0 flex flex-col items-center justify-center p-6 text-center z-20">
+            <div class="text-6xl mb-2 animate-bounce">👑🏆🍲</div>
+            <div class="text-xs sm:text-sm font-bold text-sky-300 uppercase tracking-widest mb-1">
+                ¡Victoria Histórica en el Barrio!
+            </div>
+            <h2 class="text-2xl sm:text-4xl font-bold text-yellow-300 drop-shadow mb-2">
+                ¡El Verdadero Rey del Caldo!
+            </h2>
+            <p class="text-xs sm:text-base text-slate-200 mb-4 max-w-md">
+                ¡Bastian, Fideo #11, Tito #7 y Pulpo #23 derrotaron al Gran Rey del Caldo y se quedaron con el reinado!
+            </p>
+            <div class="bg-slate-800/85 border-2 border-yellow-400/70 rounded-xl px-6 py-3 mb-4">
+                <div class="text-xs text-slate-400 uppercase font-bold">Puntuación Final</div>
+                <div id="win-score" class="text-3xl font-bold text-yellow-300">0</div>
+            </div>
+            <div class="mb-4 text-sm sm:text-base font-bold text-sky-200 bg-slate-900/90 border border-sky-400/60 px-5 py-2 rounded-full">
+                Creado por <span class="text-yellow-300">Bastian Gonzalez</span>
+            </div>
+            <button id="btn-win-retry" class="btn-arcade px-8 py-3 rounded-2xl text-lg font-bold uppercase cursor-pointer">
+                🔄 JUGAR DE NUEVO
+            </button>
+        </div>
+
+        <!-- Pantalla de Game Over -->
+        <div id="screen-gameover" class="hidden overlay-panel absolute inset-0 flex flex-col items-center justify-center p-6 text-center z-20">
+            <div class="text-5xl mb-2">😅🍲</div>
+            <h2 class="text-2xl sm:text-4xl font-bold text-rose-400 drop-shadow mb-2">
+                ¡SE ENFRIÓ EL CALDO!
+            </h2>
+            <p class="text-sm sm:text-base text-slate-200 mb-4 max-w-md">
+                ¡El barrio se quedó sin caldo! Volvé a intentarlo, Bastian.
+            </p>
+            <div class="flex gap-4 mb-4">
+                <div class="bg-slate-800/80 border border-slate-600 rounded-xl px-5 py-2">
+                    <div class="text-xs text-slate-400 uppercase font-bold">Nivel</div>
+                    <div id="go-level" class="text-2xl font-bold text-sky-300">1/10</div>
+                </div>
+                <div class="bg-slate-800/80 border border-slate-600 rounded-xl px-5 py-2">
+                    <div class="text-xs text-slate-400 uppercase font-bold">Puntos</div>
+                    <div id="go-score" class="text-2xl font-bold text-yellow-300">0</div>
+                </div>
+            </div>
+            <div class="mb-4 text-xs sm:text-sm font-bold text-sky-200 bg-slate-900/90 border border-sky-400/50 px-4 py-1.5 rounded-full">
+                Creado por <span class="text-yellow-300">Bastian Gonzalez</span>
+            </div>
+            <button id="btn-retry" class="btn-arcade px-8 py-3 rounded-2xl text-lg font-bold uppercase cursor-pointer">
+                🔄 REINTENTAR
+            </button>
+        </div>
+    </div>
+
+    <!-- Botones táctiles para celular -->
+    <div class="w-full max-w-[720px] flex items-center justify-between gap-3 mt-2.5 px-2 sm:hidden">
+        <div class="flex gap-2">
+            <button id="btn-left" class="hud-pill px-5 py-3 rounded-xl text-xl font-bold active:bg-slate-700">◀</button>
+            <button id="btn-right" class="hud-pill px-5 py-3 rounded-xl text-xl font-bold active:bg-slate-700">▶</button>
+        </div>
+        <button id="btn-mobile-shoot" class="btn-arcade px-6 py-3 rounded-xl text-lg font-bold flex items-center gap-1.5">
+            🍲 TIRAR
+        </button>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            /**
+             * Bastian: El Maestro del Caldo
+             * Juego arcade 2D original creado por Bastian Gonzalez.
+             */
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+
+            const GAME_W = 640;
+            const GAME_H = 800;
+            canvas.width = GAME_W;
+            canvas.height = GAME_H;
+
+            // Límites de la calle
+            const STREET_LEFT = 112;
+            const STREET_RIGHT = GAME_W - 112;
+
+            // Referencias DOM
+            const hud = document.getElementById('hud');
+            const hudLevel = document.getElementById('hud-level');
+            const hudScore = document.getElementById('hud-score');
+            const hudProgressPill = document.getElementById('hud-progress-pill');
+            const hudProgress = document.getElementById('hud-progress');
+            const hudLives = document.getElementById('hud-lives');
+            const bossHud = document.getElementById('boss-hud');
+            const bossHpText = document.getElementById('boss-hp-text');
+            const bossBar = document.getElementById('boss-bar');
+            const allyBanner = document.getElementById('ally-banner');
+
+            const screenStart = document.getElementById('screen-start');
+            const screenLevel = document.getElementById('screen-level');
+            const screenWin = document.getElementById('screen-win');
+            const screenGameover = document.getElementById('screen-gameover');
+            const levelSelect = document.getElementById('level-select');
+
+            const levelTitle = document.getElementById('level-title');
+            const levelDesc = document.getElementById('level-desc');
+            const winScore = document.getElementById('win-score');
+            const goLevel = document.getElementById('go-level');
+            const goScore = document.getElementById('go-score');
+
+            const btnSound = document.getElementById('btn-sound');
+            const btnPlay = document.getElementById('btn-play');
+            const btnRetry = document.getElementById('btn-retry');
+            const btnWinRetry = document.getElementById('btn-win-retry');
+            const btnLeft = document.getElementById('btn-left');
+            const btnRight = document.getElementById('btn-right');
+            const btnMobileShoot = document.getElementById('btn-mobile-shoot');
+
+            // === AUDIO (Web Audio API sin archivos externos) ===
+            let soundEnabled = true;
+            let audioCtx = null;
+
+            function initAudio() {
+                try {
+                    if (!audioCtx) {
+                        const AudioContext = window.AudioContext || window.webkitAudioContext;
+                        if (AudioContext) audioCtx = new AudioContext();
+                    }
+                    if (audioCtx && audioCtx.state === 'suspended') {
+                        audioCtx.resume();
+                    }
+                } catch (e) {}
+            }
+
+            function playTone(freq, type, duration, vol = 0.08, slideTo = null) {
+                if (!soundEnabled || !audioCtx) return;
+                try {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + duration);
+                    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + duration);
+                } catch (e) {}
+            }
+
+            const sfx = {
+                shoot: () => playTone(430, 'triangle', 0.11, 0.07, 700),
+                allyShoot: () => playTone(520, 'sine', 0.09, 0.04, 780),
+                hit: () => {
+                    playTone(540, 'sine', 0.08, 0.06, 820);
+                    setTimeout(() => playTone(820, 'sine', 0.11, 0.06, 1080), 40);
+                },
+                happy: () => {
+                    playTone(587.33, 'triangle', 0.09, 0.07);
+                    setTimeout(() => playTone(880, 'triangle', 0.15, 0.07), 65);
+                },
+                save: () => {
+                    playTone(320, 'square', 0.08, 0.05, 640);
+                    setTimeout(() => playTone(640, 'triangle', 0.12, 0.06), 50);
+                },
+                block: () => playTone(170, 'square', 0.09, 0.05, 110),
+                bossThrow: () => playTone(260, 'sawtooth', 0.15, 0.05, 140),
+                hurt: () => playTone(190, 'sawtooth', 0.28, 0.1, 75),
+                levelUp: () => [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => setTimeout(() => playTone(n, 'triangle', 0.18, 0.08), i * 90)),
+                win: () => [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((n, i) => setTimeout(() => playTone(n, 'triangle', 0.25, 0.09), i * 110))
+            };
+
+            btnSound.addEventListener('click', () => {
+                soundEnabled = !soundEnabled;
+                btnSound.textContent = soundEnabled ? '🔊 Sonido: SÍ' : '🔇 Sonido: NO';
+            });
+
+            // === DEFINICIÓN DE AMIGOS ORIGINALES ===
+            const ALLY_TEMPLATES = {
+                fideo: {
+                    id: 'fideo',
+                    name: 'Fideo #11',
+                    num: '11',
+                    hairColor: '#3b2413',
+                    shirtType: 'stripe',
+                    speed: 240,
+                    cooldownMax: 0.95,
+                    offsetX: -125,
+                    offsetY: -8,
+                    canSave: false,
+                    doubleShot: false
+                },
+                tito: {
+                    id: 'tito',
+                    name: 'Tito #7',
+                    num: '7',
+                    hairColor: '#1e1b18',
+                    shirtType: 'stripe',
+                    speed: 205,
+                    cooldownMax: 1.35,
+                    offsetX: 125,
+                    offsetY: -8,
+                    canSave: false,
+                    doubleShot: true
+                },
+                pulpo: {
+                    id: 'pulpo',
+                    name: 'Pulpo #23',
+                    num: '23',
+                    hairColor: '#27272a',
+                    shirtType: 'gk',
+                    speed: 260,
+                    cooldownMax: 1.9,
+                    offsetX: 0,
+                    offsetY: 22,
+                    canSave: true,
+                    doubleShot: false
+                }
+            };
+
+            // === LOS 10 NIVELES ===
+            const LEVELS = [
+                {
+                    level: 1, target: 6, spawnRate: 1.45, speedMin: 75, speedMax: 105,
+                    toughChance: 0, isFinalBoss: false, allies: [],
+                    desc: "¡Empieza en el barrio! La hinchada pide caldo.",
+                    obstacles: []
+                },
+                {
+                    level: 2, target: 9, spawnRate: 1.3, speedMin: 85, speedMax: 115,
+                    toughChance: 0.1, isFinalBoss: false, allies: [],
+                    desc: "¡Cuidado! Conos de entrenamiento en la calle.",
+                    obstacles: [
+                        { type: 'cone', x: 205, y: 390, w: 38, h: 42 },
+                        { type: 'cone', x: 400, y: 390, w: 38, h: 42 }
+                    ]
+                },
+                {
+                    level: 3, target: 12, spawnRate: 1.15, speedMin: 95, speedMax: 125,
+                    toughChance: 0.2, isFinalBoss: false, allies: ['fideo'],
+                    desc: "¡Llega Fideo #11 para tirar caldos rápidos!",
+                    obstacles: [
+                        { type: 'table', x: 145, y: 360, w: 72, h: 52 },
+                        { type: 'table', x: 425, y: 450, w: 72, h: 52 }
+                    ]
+                },
+                {
+                    level: 4, target: 13, spawnRate: 1.1, speedMin: 105, speedMax: 135,
+                    toughChance: 0.25, isFinalBoss: false, allies: [],
+                    desc: "Tachos de basura y conos complican la cuadra.",
+                    obstacles: [
+                        { type: 'trash', x: 295, y: 320, w: 46, h: 50 },
+                        { type: 'cone', x: 175, y: 490, w: 38, h: 42 },
+                        { type: 'cone', x: 430, y: 490, w: 38, h: 42 }
+                    ]
+                },
+                {
+                    level: 5, target: 16, spawnRate: 0.96, speedMin: 110, speedMax: 145,
+                    toughChance: 0.35, isFinalBoss: false, allies: ['tito'],
+                    desc: "¡Se suma Tito #7 con tiro doble de caldo!",
+                    obstacles: [
+                        { type: 'cart', x: 180, y: 370, w: 68, h: 52, vx: 130, minX: STREET_LEFT + 12, maxX: STREET_RIGHT - 80 },
+                        { type: 'trash', x: 450, y: 500, w: 46, h: 50 }
+                    ]
+                },
+                {
+                    level: 6, target: 17, spawnRate: 0.92, speedMin: 120, speedMax: 155,
+                    toughChance: 0.4, isFinalBoss: false, allies: [],
+                    desc: "¡Un árbitro distraído cruza la calle!",
+                    obstacles: [
+                        { type: 'ref', x: 350, y: 440, w: 44, h: 56, vx: -155, minX: STREET_LEFT + 12, maxX: STREET_RIGHT - 56 },
+                        { type: 'table', x: 280, y: 290, w: 72, h: 52 }
+                    ]
+                },
+                {
+                    level: 7, target: 20, spawnRate: 0.84, speedMin: 130, speedMax: 165,
+                    toughChance: 0.48, isFinalBoss: false, allies: ['pulpo', 'fideo'],
+                    desc: "¡Hora pico! Pulpo #23 y Fideo #11 te dan una mano.",
+                    obstacles: [
+                        { type: 'cart', x: 220, y: 310, w: 68, h: 52, vx: 160, minX: STREET_LEFT + 12, maxX: STREET_RIGHT - 80 },
+                        { type: 'cone', x: 165, y: 490, w: 38, h: 42 },
+                        { type: 'cone', x: 435, y: 490, w: 38, h: 42 }
+                    ]
+                },
+                {
+                    level: 8, target: 22, spawnRate: 0.78, speedMin: 140, speedMax: 175,
+                    toughChance: 0.55, isFinalBoss: false, allies: [],
+                    desc: "Carrito + Árbitro. ¡Pura gambeta con el caldo!",
+                    obstacles: [
+                        { type: 'cart', x: 160, y: 280, w: 68, h: 52, vx: 175, minX: STREET_LEFT + 12, maxX: STREET_RIGHT - 80 },
+                        { type: 'ref', x: 400, y: 455, w: 44, h: 56, vx: -185, minX: STREET_LEFT + 12, maxX: STREET_RIGHT - 56 }
+                    ]
+                },
+                {
+                    level: 9, target: 26, spawnRate: 0.68, speedMin: 145, speedMax: 185,
+                    toughChance: 0.62, isFinalBoss: false, allies: ['fideo', 'tito', 'pulpo'],
+                    desc: "¡Previa Final! Todo el equipo junto en la cuadra.",
+                    obstacles: [
+                        { type: 'table', x: 140, y: 340, w: 68, h: 50 },
+                        { type: 'table', x: 430, y: 340, w: 68, h: 50 },
+                        { type: 'ref', x: 290, y: 470, w: 44, h: 56, vx: 210, minX: STREET_LEFT + 12, maxX: STREET_RIGHT - 56 }
+                    ]
+                },
+                {
+                    level: 10, target: 1, spawnRate: 3.4, speedMin: 110, speedMax: 145,
+                    toughChance: 0.3, isFinalBoss: true, allies: ['fideo', 'tito', 'pulpo'],
+                    desc: "¡BATALLA FINAL! Bastian y sus amigos vs. el Gran Rey del Caldo.",
+                    obstacles: [
+                        { type: 'cone', x: 165, y: 485, w: 38, h: 42 },
+                        { type: 'cone', x: 435, y: 485, w: 38, h: 42 }
+                    ]
+                }
+            ];
+
+            const HAPPY_PHRASES = [
+                "¡Riquísimo!", "¡Gracias Bastian!", "¡Golazo de caldo!",
+                "¡Qué caldazo!", "¡Sos el 10!", "¡Grande Bastian!"
+            ];
+            const FAN_CALLS = ["¡CALDO!", "¡DALE BASTI!", "¡UN PLATO MÁS!", "¡CALDITO!"];
+
+            // Estado del juego
+            let state = 'start';
+            let currentLevelIdx = 0;
+            let score = 0;
+            let lives = 4;
+            let fedInLevel = 0;
+            let spawnedInLevel = 0;
+            let spawnTimer = 0;
+            let lastTime = 0;
+            let hitFlash = 0;
+            let allyBannerTimer = 0;
+
+            // Protagonista: Bastian
+            const player = {
+                x: GAME_W / 2,
+                y: GAME_H - 96,
+                w: 48,
+                h: 62,
+                speed: 390,
+                cooldown: 0,
+                throwAnim: 0
+            };
+
+            let boss = null;
+            let allies = [];
+            let projectiles = [];
+            let bossProjectiles = [];
+            let enemies = [];
+            let obstacles = [];
+            let particles = [];
+            let floatingTexts = [];
+            let confetti = [];
+
+            // Controles
+            const keys = {};
+            let isDragging = false;
+            let mobileLeft = false;
+            let mobileRight = false;
+
+            window.addEventListener('keydown', (e) => {
+                keys[e.code] = true;
+                if (e.code === 'Space' && state === 'playing') {
+                    e.preventDefault();
+                    shootBroth();
+                }
+            });
+            window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+            function getCanvasCoords(clientX, clientY) {
+                const rect = canvas.getBoundingClientRect();
+                return {
+                    x: (clientX - rect.left) * (GAME_W / rect.width),
+                    y: (clientY - rect.top) * (GAME_H / rect.height)
+                };
+            }
+
+            canvas.addEventListener('mousemove', (e) => {
+                if (state !== 'playing') return;
+                const pos = getCanvasCoords(e.clientX, e.clientY);
+                player.x = Math.max(STREET_LEFT + 28, Math.min(STREET_RIGHT - 28, pos.x));
+            });
+            canvas.addEventListener('mousedown', () => {
+                if (state !== 'playing') return;
+                initAudio();
+                shootBroth();
+            });
+
+            canvas.addEventListener('touchstart', (e) => {
+                if (state !== 'playing') return;
+                initAudio();
+                isDragging = true;
+                const pos = getCanvasCoords(e.touches[0].clientX, e.touches[0].clientY);
+                player.x = Math.max(STREET_LEFT + 28, Math.min(STREET_RIGHT - 28, pos.x));
+                shootBroth();
+            }, { passive: false });
+            canvas.addEventListener('touchmove', (e) => {
+                if (state !== 'playing' || !isDragging) return;
+                e.preventDefault();
+                const pos = getCanvasCoords(e.touches[0].clientX, e.touches[0].clientY);
+                player.x = Math.max(STREET_LEFT + 28, Math.min(STREET_RIGHT - 28, pos.x));
+            }, { passive: false });
+            canvas.addEventListener('touchend', () => { isDragging = false; });
+
+            const bindHold = (el, setter) => {
+                if (!el) return;
+                el.addEventListener('touchstart', (e) => { e.preventDefault(); setter(true); });
+                el.addEventListener('touchend', (e) => { e.preventDefault(); setter(false); });
+                el.addEventListener('mousedown', () => setter(true));
+                el.addEventListener('mouseup', () => setter(false));
+                el.addEventListener('mouseleave', () => setter(false));
+            };
+            bindHold(btnLeft, (v) => mobileLeft = v);
+            bindHold(btnRight, (v) => mobileRight = v);
+            if (btnMobileShoot) {
+                btnMobileShoot.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    if (state === 'playing') { initAudio(); shootBroth(); }
+                });
+                btnMobileShoot.addEventListener('click', () => {
+                    if (state === 'playing') { initAudio(); shootBroth(); }
+                });
+            }
+
+            btnPlay.addEventListener('click', () => {
+                initAudio();
+                startNewGame(parseInt(levelSelect.value, 10) || 0);
+            });
+            btnRetry.addEventListener('click', () => {
+                initAudio();
+                startNewGame(0);
+            });
+            btnWinRetry.addEventListener('click', () => {
+                initAudio();
+                startNewGame(0);
+            });
+
+            function startNewGame(startIdx = 0) {
+                score = 0;
+                lives = 4;
+                confetti = [];
+                startLevel(startIdx);
+            }
+
+            function startLevel(idx) {
+                currentLevelIdx = idx;
+                const cfg = LEVELS[idx];
+                state = 'playing';
+
+                fedInLevel = 0;
+                spawnedInLevel = 0;
+                spawnTimer = 0.7;
+                projectiles = [];
+                bossProjectiles = [];
+                enemies = [];
+                particles = [];
+                floatingTexts = [];
+                obstacles = cfg.obstacles.map(o => ({ ...o }));
+
+                // Instanciar amigos ayudantes
+                allies = (cfg.allies || []).map((key) => {
+                    const tpl = ALLY_TEMPLATES[key];
+                    return {
+                        ...tpl,
+                        x: Math.max(STREET_LEFT + 34, Math.min(STREET_RIGHT - 34, GAME_W / 2 + tpl.offsetX)),
+                        y: player.y + tpl.offsetY,
+                        cooldown: 0.6 + Math.random() * 0.6,
+                        throwAnim: 0,
+                        bob: Math.random() * Math.PI * 2
+                    };
+                });
+
+                if (allies.length > 0) {
+                    const names = allies.map(a => a.name).join(', ');
+                    allyBanner.textContent = `🤝 ¡Ayuda en cancha: ${names}!`;
+                    allyBanner.classList.remove('hidden');
+                    allyBannerTimer = 3.2;
+                } else {
+                    allyBanner.classList.add('hidden');
+                    allyBannerTimer = 0;
+                }
+
+                player.x = GAME_W / 2;
+                player.cooldown = 0;
+                hitFlash = 0;
+
+                if (cfg.isFinalBoss) {
+                    boss = {
+                        x: GAME_W / 2,
+                        y: 190,
+                        w: 108,
+                        h: 112,
+                        vx: 150,
+                        hp: 36,
+                        maxHp: 36,
+                        attackTimer: 1.3,
+                        summonTimer: 4.5,
+                        hitTimer: 0,
+                        phase: 1,
+                        wobble: 0
+                    };
+                    lives = Math.max(lives, 4);
+                } else {
+                    boss = null;
+                }
+
+                screenStart.classList.add('hidden');
+                screenLevel.classList.add('hidden');
+                screenWin.classList.add('hidden');
+                screenGameover.classList.add('hidden');
+                hud.classList.remove('hidden');
+
+                updateHUD();
+            }
+
+            function updateHUD() {
+                const cfg = LEVELS[currentLevelIdx];
+                hudLevel.textContent = cfg.level;
+                hudScore.textContent = score;
+                hudLives.textContent = '⚽'.repeat(Math.max(0, lives)) + (lives <= 0 ? '💔' : '');
+
+                if (cfg.isFinalBoss && boss) {
+                    hudProgressPill.classList.add('hidden');
+                    bossHud.classList.remove('hidden');
+                    bossHpText.textContent = `${Math.max(0, boss.hp)}/${boss.maxHp}`;
+                    bossBar.style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+                } else {
+                    hudProgressPill.classList.remove('hidden');
+                    bossHud.classList.add('hidden');
+                    hudProgress.textContent = `${Math.min(fedInLevel, cfg.target)}/${cfg.target}`;
+                }
+            }
+
+            function shootBroth() {
+                if (player.cooldown > 0) return;
+                player.cooldown = 0.21;
+                player.throwAnim = 0.18;
+                projectiles.push({
+                    x: player.x,
+                    y: player.y - 34,
+                    vx: 0,
+                    vy: -640,
+                    radius: 15,
+                    rotation: 0,
+                    fromAlly: false
+                });
+                sfx.shoot();
+            }
+
+            function spawnFan(fromBoss = false) {
+                const cfg = LEVELS[currentLevelIdx];
+                const isTough = Math.random() < cfg.toughChance;
+                const colors = ['#ef4444', '#f97316', '#ec4899', '#8b5cf6', '#eab308', '#0d9488'];
+                const x = fromBoss && boss
+                    ? Math.max(STREET_LEFT + 34, Math.min(STREET_RIGHT - 34, boss.x + (Math.random() > 0.5 ? 70 : -70)))
+                    : STREET_LEFT + 36 + Math.random() * (STREET_RIGHT - STREET_LEFT - 72);
+                const y = fromBoss && boss ? boss.y + 45 : 75;
+
+                enemies.push({
+                    x, y,
+                    w: isTough ? 46 : 40,
+                    h: isTough ? 56 : 50,
+                    speed: cfg.speedMin + Math.random() * (cfg.speedMax - cfg.speedMin),
+                    hp: isTough ? 2 : 1,
+                    maxHp: isTough ? 2 : 1,
+                    shirtColor: isTough ? '#dc2626' : colors[Math.floor(Math.random() * colors.length)],
+                    callText: FAN_CALLS[Math.floor(Math.random() * FAN_CALLS.length)],
+                    wobble: Math.random() * Math.PI * 2
+                });
+                if (!fromBoss) spawnedInLevel++;
+            }
+
+            function spawnParticles(x, y, count = 10, emojis = ['❤️', '✨', '💨', '💛']) {
+                for (let i = 0; i < count; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 45 + Math.random() * 145;
+                    particles.push({
+                        x, y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed - 35,
+                        life: 0.65 + Math.random() * 0.45,
+                        maxLife: 1.1,
+                        emoji: emojis[i % emojis.length],
+                        size: 15 + Math.random() * 9
+                    });
+                }
+            }
+
+            function spawnFloatingText(x, y, text, color = '#fef08a') {
+                floatingTexts.push({ x, y, text, color, life: 1.05, maxLife: 1.05 });
+            }
+
+            function spawnConfetti() {
+                const colors = ['#38bdf8', '#ffffff', '#facc15', '#0284c7'];
+                confetti = [];
+                for (let i = 0; i < 120; i++) {
+                    confetti.push({
+                        x: Math.random() * GAME_W,
+                        y: -Math.random() * GAME_H,
+                        vx: (Math.random() - 0.5) * 90,
+                        vy: 110 + Math.random() * 160,
+                        size: 6 + Math.random() * 7,
+                        color: colors[i % colors.length],
+                        rot: Math.random() * Math.PI * 2,
+                        vrot: (Math.random() - 0.5) * 6
+                    });
+                }
+            }
+
+            function rectCircleIntersect(rx, ry, rw, rh, cx, cy, cr) {
+                const closestX = Math.max(rx, Math.min(cx, rx + rw));
+                const closestY = Math.max(ry, Math.min(cy, ry + rh));
+                const dx = cx - closestX;
+                const dy = cy - closestY;
+                return (dx * dx + dy * dy) < (cr * cr);
+            }
+
+            function updateAllies(dt) {
+                for (const ally of allies) {
+                    ally.bob += 5 * dt;
+                    if (ally.throwAnim > 0) ally.throwAnim -= dt;
+                    if (ally.cooldown > 0) ally.cooldown -= dt;
+
+                    // Elegir objetivo de movimiento
+                    let targetX = Math.max(STREET_LEFT + 34, Math.min(STREET_RIGHT - 34, player.x + ally.offsetX));
+
+                    if (ally.canSave && bossProjectiles.length > 0) {
+                        // Pulpo #23 prioriza interceptar ataques del Gran Rey del Caldo
+                        let danger = bossProjectiles[0];
+                        for (const bp of bossProjectiles) {
+                            if (bp.y > danger.y) danger = bp;
+                        }
+                        targetX = Math.max(STREET_LEFT + 32, Math.min(STREET_RIGHT - 32, danger.x));
+                    } else if (enemies.length > 0) {
+                        let lowest = enemies[0];
+                        for (const e of enemies) {
+                            if (e.y > lowest.y) lowest = e;
+                        }
+                        targetX = Math.max(STREET_LEFT + 32, Math.min(STREET_RIGHT - 32, lowest.x));
+                    } else if (boss) {
+                        targetX = Math.max(STREET_LEFT + 36, Math.min(STREET_RIGHT - 36, boss.x + ally.offsetX * 0.45));
+                    }
+
+                    const dx = targetX - ally.x;
+                    const moveStep = ally.speed * dt;
+                    if (Math.abs(dx) > moveStep) ally.x += Math.sign(dx) * moveStep;
+                    else ally.x = targetX;
+
+                    // Pulpo #23 ataja proyectiles enemigos
+                    if (ally.canSave) {
+                        for (let i = bossProjectiles.length - 1; i >= 0; i--) {
+                            const bp = bossProjectiles[i];
+                            if (Math.hypot(bp.x - ally.x, bp.y - (ally.y - 12)) < 42) {
+                                bossProjectiles.splice(i, 1);
+                                sfx.save();
+                                spawnFloatingText(ally.x, ally.y - 45, '¡ATAJADÓN!', '#4ade80');
+                                spawnParticles(bp.x, bp.y, 7, ['🧤', '✨', '💚']);
+                                score += 40;
+                                updateHUD();
+                            }
+                        }
+                    }
+
+                    // Lanzamiento automático de caldo de los aliados
+                    if (ally.cooldown <= 0 && (enemies.length > 0 || boss)) {
+                        ally.cooldown = ally.cooldownMax;
+                        ally.throwAnim = 0.18;
+                        sfx.allyShoot();
+                        if (ally.doubleShot) {
+                            projectiles.push({ x: ally.x - 10, y: ally.y - 30, vx: -40, vy: -580, radius: 13, rotation: 0, fromAlly: true });
+                            projectiles.push({ x: ally.x + 10, y: ally.y - 30, vx: 40, vy: -580, radius: 13, rotation: 0, fromAlly: true });
+                        } else {
+                            projectiles.push({ x: ally.x, y: ally.y - 30, vx: 0, vy: -590, radius: 13, rotation: 0, fromAlly: true });
+                        }
+                    }
+                }
+            }
+
+            function update(dt) {
+                if (state === 'win') {
+                    for (const c of confetti) {
+                        c.x += c.vx * dt;
+                        c.y += c.vy * dt;
+                        c.rot += c.vrot * dt;
+                        if (c.y > GAME_H + 20) {
+                            c.y = -10;
+                            c.x = Math.random() * GAME_W;
+                        }
+                    }
+                    return;
+                }
+
+                if (state !== 'playing') return;
+
+                const cfg = LEVELS[currentLevelIdx];
+
+                if (allyBannerTimer > 0) {
+                    allyBannerTimer -= dt;
+                    if (allyBannerTimer <= 0) allyBanner.classList.add('hidden');
+                }
+
+                // Movimiento de Bastian
+                if (keys['ArrowLeft'] || keys['KeyA'] || mobileLeft) player.x -= player.speed * dt;
+                if (keys['ArrowRight'] || keys['KeyD'] || mobileRight) player.x += player.speed * dt;
+                player.x = Math.max(STREET_LEFT + 28, Math.min(STREET_RIGHT - 28, player.x));
+
+                if (player.cooldown > 0) player.cooldown -= dt;
+                if (player.throwAnim > 0) player.throwAnim -= dt;
+                if (hitFlash > 0) hitFlash -= dt;
+
+                // Actualizar obstáculos móviles
+                for (const o of obstacles) {
+                    if (o.vx) {
+                        o.x += o.vx * dt;
+                        if (o.x < o.minX) { o.x = o.minX; o.vx = Math.abs(o.vx); }
+                        if (o.x > o.maxX) { o.x = o.maxX; o.vx = -Math.abs(o.vx); }
+                    }
+                }
+
+                // Actualizar amigos ayudantes
+                updateAllies(dt);
+
+                // Lógica del Jefe Final (Nivel 10)
+                if (cfg.isFinalBoss && boss) {
+                    boss.wobble += 5 * dt;
+                    if (boss.hitTimer > 0) boss.hitTimer -= dt;
+                    boss.phase = boss.hp <= boss.maxHp / 2 ? 2 : 1;
+
+                    const bossSpeed = boss.phase === 2 ? 225 : 150;
+                    boss.vx = boss.vx > 0 ? bossSpeed : -bossSpeed;
+                    boss.x += boss.vx * dt;
+                    if (boss.x < STREET_LEFT + 62) { boss.x = STREET_LEFT + 62; boss.vx = Math.abs(boss.vx); }
+                    if (boss.x > STREET_RIGHT - 62) { boss.x = STREET_RIGHT - 62; boss.vx = -Math.abs(boss.vx); }
+
+                    boss.attackTimer -= dt;
+                    if (boss.attackTimer <= 0) {
+                        boss.attackTimer = boss.phase === 2 ? 0.92 : 1.32;
+                        sfx.bossThrow();
+                        const isLid = Math.random() < 0.45;
+                        if (boss.phase === 2 && Math.random() < 0.5) {
+                            [-28, 28].forEach(offset => {
+                                bossProjectiles.push({
+                                    x: boss.x + offset,
+                                    y: boss.y + 42,
+                                    vx: offset * 1.4,
+                                    vy: 280,
+                                    radius: 16,
+                                    type: isLid ? 'lid' : 'badBroth',
+                                    rot: 0
+                                });
+                            });
+                        } else {
+                            const dx = player.x - boss.x;
+                            const dy = player.y - boss.y;
+                            const dist = Math.hypot(dx, dy) || 1;
+                            const spd = boss.phase === 2 ? 320 : 265;
+                            bossProjectiles.push({
+                                x: boss.x,
+                                y: boss.y + 45,
+                                vx: (dx / dist) * spd,
+                                vy: (dy / dist) * spd,
+                                radius: 17,
+                                type: isLid ? 'lid' : 'badBroth',
+                                rot: 0
+                            });
+                        }
+                    }
+
+                    boss.summonTimer -= dt;
+                    if (boss.summonTimer <= 0) {
+                        boss.summonTimer = boss.phase === 2 ? 4.2 : 5.8;
+                        if (enemies.length < 3) {
+                            spawnFan(true);
+                            spawnFloatingText(boss.x, boss.y - 68, '¡A ELLOS, MUCHACHOS!', '#fca5a5');
+                        }
+                    }
+                } else {
+                    if (spawnedInLevel < cfg.target) {
+                        spawnTimer -= dt;
+                        if (spawnTimer <= 0) {
+                            spawnFan(false);
+                            spawnTimer = cfg.spawnRate * (0.75 + Math.random() * 0.45);
+                        }
+                    }
+                }
+
+                // Actualizar tazas de caldo
+                for (let i = projectiles.length - 1; i >= 0; i--) {
+                    const p = projectiles[i];
+                    p.x += (p.vx || 0) * dt;
+                    p.y += p.vy * dt;
+                    p.rotation += 7 * dt;
+
+                    if (p.y < -30 || p.x < STREET_LEFT - 20 || p.x > STREET_RIGHT + 20) {
+                        projectiles.splice(i, 1);
+                        continue;
+                    }
+
+                    let blocked = false;
+                    for (const o of obstacles) {
+                        if (rectCircleIntersect(o.x, o.y, o.w, o.h, p.x, p.y, p.radius - 2)) {
+                            sfx.block();
+                            spawnFloatingText(p.x, p.y - 8, '¡PUM!', '#e2e8f0');
+                            blocked = true;
+                            break;
+                        }
+                    }
+                    if (blocked) {
+                        projectiles.splice(i, 1);
+                        continue;
+                    }
+
+                    if (boss && rectCircleIntersect(boss.x - boss.w / 2, boss.y - boss.h / 2, boss.w, boss.h, p.x, p.y, p.radius)) {
+                        boss.hp -= 1;
+                        boss.hitTimer = 0.14;
+                        score += p.fromAlly ? 25 : 50;
+                        sfx.hit();
+                        spawnParticles(p.x, p.y, 7, ['✨', '💨', '🔥']);
+                        if (boss.hp === Math.floor(boss.maxHp / 2)) {
+                            spawnFloatingText(boss.x, boss.y - 72, '¡MI CALDO! ¡AHORA VERÁN!', '#facc15');
+                        }
+                        projectiles.splice(i, 1);
+                        updateHUD();
+
+                        if (boss.hp <= 0) {
+                            score += 2000;
+                            spawnParticles(boss.x, boss.y, 35, ['🎉', '👑', '✨', '💙', '🤍']);
+                            triggerWin();
+                            return;
+                        }
+                        continue;
+                    }
+
+                    for (let j = enemies.length - 1; j >= 0; j--) {
+                        const e = enemies[j];
+                        if (rectCircleIntersect(e.x - e.w / 2, e.y - e.h / 2, e.w, e.h, p.x, p.y, p.radius)) {
+                            e.hp -= 1;
+                            projectiles.splice(i, 1);
+                            if (e.hp <= 0) {
+                                score += e.maxHp > 1 ? 150 : 100;
+                                const phrase = HAPPY_PHRASES[Math.floor(Math.random() * HAPPY_PHRASES.length)];
+                                spawnFloatingText(e.x, e.y - 26, phrase, '#fef08a');
+                                spawnParticles(e.x, e.y, 10);
+                                sfx.happy();
+                                enemies.splice(j, 1);
+                                if (!cfg.isFinalBoss) fedInLevel++;
+                            } else {
+                                sfx.hit();
+                                spawnParticles(e.x, e.y, 4);
+                                spawnFloatingText(e.x, e.y - 22, '¡Otro plato!', '#fdba74');
+                            }
+                            updateHUD();
+                            break;
+                        }
+                    }
+                }
+
+                // Actualizar proyectiles del Gran Rey del Caldo
+                for (let i = bossProjectiles.length - 1; i >= 0; i--) {
+                    const bp = bossProjectiles[i];
+                    bp.x += bp.vx * dt;
+                    bp.y += bp.vy * dt;
+                    bp.rot += 6 * dt;
+
+                    if (bp.y > GAME_H + 30 || bp.x < STREET_LEFT - 20 || bp.x > STREET_RIGHT + 20) {
+                        bossProjectiles.splice(i, 1);
+                        continue;
+                    }
+
+                    let hitObs = false;
+                    for (const o of obstacles) {
+                        if (rectCircleIntersect(o.x, o.y, o.w, o.h, bp.x, bp.y, bp.radius - 2)) {
+                            sfx.block();
+                            hitObs = true;
+                            break;
+                        }
+                    }
+                    if (hitObs) {
+                        bossProjectiles.splice(i, 1);
+                        continue;
+                    }
+
+                    if (rectCircleIntersect(player.x - 20, player.y - 26, 40, 52, bp.x, bp.y, bp.radius)) {
+                        bossProjectiles.splice(i, 1);
+                        damagePlayer(bp.type === 'lid' ? '¡TAPA DE OLLA!' : '¡CALDO QUEMADO!');
+                        if (lives <= 0) return;
+                    }
+                }
+
+                // Actualizar fanáticos
+                for (let i = enemies.length - 1; i >= 0; i--) {
+                    const e = enemies[i];
+                    e.y += e.speed * dt;
+                    e.wobble += 8 * dt;
+
+                    if (e.y > player.y - 10) {
+                        enemies.splice(i, 1);
+                        if (!cfg.isFinalBoss) fedInLevel++;
+                        damagePlayer('¡SE ENFRIÓ EL CALDO!');
+                        if (lives <= 0) return;
+                    }
+                }
+
+                // Partículas
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const pt = particles[i];
+                    pt.x += pt.vx * dt;
+                    pt.y += pt.vy * dt;
+                    pt.life -= dt;
+                    if (pt.life <= 0) particles.splice(i, 1);
+                }
+
+                // Textos flotantes
+                for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                    const ft = floatingTexts[i];
+                    ft.y -= 42 * dt;
+                    ft.life -= dt;
+                    if (ft.life <= 0) floatingTexts.splice(i, 1);
+                }
+
+                // Avanzar de nivel (niveles 1 a 9)
+                if (!cfg.isFinalBoss && fedInLevel >= cfg.target && enemies.length === 0) {
+                    triggerLevelClear();
+                }
+            }
+
+            function damagePlayer(msg) {
+                lives -= 1;
+                hitFlash = 0.45;
+                sfx.hurt();
+                spawnFloatingText(player.x, player.y - 48, msg, '#fda4af');
+                updateHUD();
+                if (lives <= 0) triggerGameOver();
+            }
+
+            function triggerLevelClear() {
+                state = 'level_clear';
+                sfx.levelUp();
+                const nextCfg = LEVELS[currentLevelIdx + 1];
+                levelTitle.textContent = `¡Nivel ${currentLevelIdx + 1} superado!`;
+                levelDesc.textContent = `Nivel ${nextCfg.level}: ${nextCfg.desc}`;
+                screenLevel.classList.remove('hidden');
+                setTimeout(() => startLevel(currentLevelIdx + 1), 2100);
+            }
+
+            function triggerWin() {
+                state = 'win';
+                sfx.win();
+                spawnConfetti();
+                hud.classList.add('hidden');
+                bossHud.classList.add('hidden');
+                winScore.textContent = score;
+                screenWin.classList.remove('hidden');
+            }
+
+            function triggerGameOver() {
+                state = 'gameover';
+                hud.classList.add('hidden');
+                bossHud.classList.add('hidden');
+                goLevel.textContent = `${LEVELS[currentLevelIdx].level}/10`;
+                goScore.textContent = score;
+                screenGameover.classList.remove('hidden');
+            }
+
+            // === DIBUJO DEL ESCENARIO: CALLE ARGENTINA ===
+            function drawArgentineStreet() {
+                ctx.fillStyle = '#475569';
+                ctx.fillRect(STREET_LEFT, 0, STREET_RIGHT - STREET_LEFT, GAME_H);
+
+                // Adoquines
+                ctx.strokeStyle = 'rgba(30, 41, 59, 0.35)';
+                ctx.lineWidth = 1.5;
+                const rowH = 32;
+                const colW = 46;
+                for (let y = -rowH; y < GAME_H + rowH; y += rowH) {
+                    const offset = (Math.floor(y / rowH) % 2) * (colW / 2);
+                    ctx.beginPath();
+                    ctx.moveTo(STREET_LEFT, y);
+                    ctx.lineTo(STREET_RIGHT, y);
+                    ctx.stroke();
+                    for (let x = STREET_LEFT - colW; x < STREET_RIGHT + colW; x += colW) {
+                        ctx.beginPath();
+                        ctx.moveTo(x + offset, y);
+                        ctx.lineTo(x + offset, y + rowH);
+                        ctx.stroke();
+                    }
+                }
+
+                // Línea amarilla central
+                ctx.strokeStyle = '#facc15';
+                ctx.lineWidth = 4;
+                ctx.setLineDash([24, 22]);
+                ctx.beginPath();
+                ctx.moveTo(GAME_W / 2, 0);
+                ctx.lineTo(GAME_W / 2, GAME_H);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                const drawSidewalk = (startX, width, isLeft) => {
+                    ctx.fillStyle = '#e7e5e4';
+                    ctx.fillRect(startX, 0, width, GAME_H);
+
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.lineWidth = 1.5;
+                    for (let y = 0; y < GAME_H; y += 28) {
+                        ctx.beginPath();
+                        ctx.moveTo(startX, y);
+                        ctx.lineTo(startX + width, y);
+                        ctx.stroke();
+                    }
+                    for (let x = startX; x <= startX + width; x += 28) {
+                        ctx.beginPath();
+                        ctx.moveTo(x, 0);
+                        ctx.lineTo(x, GAME_H);
+                        ctx.stroke();
+                    }
+
+                    // Cordón
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.fillRect(isLeft ? startX + width - 10 : startX, 0, 10, GAME_H);
+
+                    const houseColors = isLeft
+                        ? ['#f97316', '#fde047', '#fb7185', '#38bdf8']
+                        : ['#fbbf24', '#f43f5e', '#4ade80', '#c084fc'];
+                    const houseW = 58;
+                    const fx = isLeft ? 0 : GAME_W - houseW;
+
+                    for (let i = 0; i < 4; i++) {
+                        const hy = i * 200;
+                        ctx.fillStyle = houseColors[i];
+                        ctx.fillRect(fx, hy, houseW, 200);
+                        ctx.strokeStyle = '#1e293b';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(fx, hy, houseW, 200);
+
+                        // Balcón
+                        ctx.fillStyle = '#1e293b';
+                        ctx.fillRect(isLeft ? fx + houseW - 14 : fx + 2, hy + 45, 12, 54);
+                        ctx.strokeStyle = '#0f172a';
+                        ctx.lineWidth = 2;
+                        for (let ry = hy + 52; ry < hy + 96; ry += 10) {
+                            ctx.beginPath();
+                            ctx.moveTo(isLeft ? fx + houseW - 14 : fx + 2, ry);
+                            ctx.lineTo(isLeft ? fx + houseW - 2 : fx + 14, ry);
+                            ctx.stroke();
+                        }
+
+                        // Carteles de barrio
+                        const labels = isLeft
+                            ? ['ROTISERÍA', 'KIOSCO', 'PANADERÍA', 'EL CALDO']
+                            : ['ALMACÉN', 'CALDOS 10', 'CAFÉ', 'PIZZERÍA'];
+                        ctx.save();
+                        ctx.translate(isLeft ? fx + 24 : fx + 34, hy + 145);
+                        ctx.rotate(isLeft ? -Math.PI / 2 : Math.PI / 2);
+                        ctx.fillStyle = '#0f172a';
+                        ctx.fillRect(-42, -11, 84, 22);
+                        ctx.fillStyle = '#fef08a';
+                        ctx.font = 'bold 11px Fredoka';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(labels[i], 0, 4);
+                        ctx.restore();
+                    }
+
+                    // Árboles
+                    const tx = isLeft ? 84 : GAME_W - 84;
+                    [130, 390, 660].forEach(ty => {
+                        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+                        ctx.beginPath();
+                        ctx.arc(tx + 4, ty + 6, 22, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = '#15803d';
+                        ctx.beginPath();
+                        ctx.arc(tx, ty, 20, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = '#22c55e';
+                        ctx.beginPath();
+                        ctx.arc(tx - 5, ty - 5, 11, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+
+                    // Faroles
+                    [260, 520].forEach(ly => {
+                        ctx.fillStyle = '#fef08a';
+                        ctx.beginPath();
+                        ctx.arc(tx, ly, 11, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = 'rgba(254, 240, 138, 0.28)';
+                        ctx.beginPath();
+                        ctx.arc(tx, ly, 26, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+                };
+
+                drawSidewalk(0, STREET_LEFT, true);
+                drawSidewalk(STREET_RIGHT, GAME_W - STREET_RIGHT, false);
+
+                // Banderines celestes y blancos cruzando la calle
+                [90, 290, 540].forEach(gy => {
+                    ctx.strokeStyle = '#1e293b';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(56, gy - 14);
+                    ctx.quadraticCurveTo(GAME_W / 2, gy + 24, GAME_W - 56, gy - 14);
+                    ctx.stroke();
+
+                    const flags = 14;
+                    for (let i = 1; i < flags; i++) {
+                        const t = i / flags;
+                        const fx = 56 + (GAME_W - 112) * t;
+                        const fy = (1 - t) * (1 - t) * (gy - 14) + 2 * (1 - t) * t * (gy + 24) + t * t * (gy - 14);
+                        ctx.fillStyle = i % 2 === 0 ? '#38bdf8' : '#ffffff';
+                        ctx.beginPath();
+                        ctx.moveTo(fx - 9, fy);
+                        ctx.lineTo(fx + 9, fy);
+                        ctx.lineTo(fx, fy + 16);
+                        ctx.closePath();
+                        ctx.fill();
+                    }
+                });
+            }
+
+            // Protagonista original: Bastian #10 (camiseta genérica celeste y blanca)
+            function drawBastian(x, y) {
+                ctx.save();
+                ctx.translate(x, y);
+
+                // Sombra
+                ctx.fillStyle = 'rgba(0,0,0,0.32)';
+                ctx.beginPath();
+                ctx.ellipse(0, 28, 22, 8, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Piernas y short
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(-13, 10, 26, 12);
+                ctx.fillStyle = '#f5cfa0';
+                ctx.fillRect(-10, 20, 7, 8);
+                ctx.fillRect(3, 20, 7, 8);
+                ctx.fillStyle = '#38bdf8';
+                ctx.fillRect(-11, 26, 10, 5);
+                ctx.fillRect(2, 26, 10, 5);
+
+                // Camiseta rayada celeste y blanca genérica (sin logos)
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(-16, -14, 32, 26);
+                ctx.fillStyle = '#38bdf8';
+                ctx.fillRect(-16, -14, 7, 26);
+                ctx.fillRect(-3, -14, 6, 26);
+                ctx.fillRect(9, -14, 7, 26);
+
+                // Dorsal 10
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 12px Fredoka';
+                ctx.textAlign = 'center';
+                ctx.fillText('10', 0, 4);
+
+                // Brazo lanzador
+                const armUp = player.throwAnim > 0 ? 10 : 0;
+                ctx.fillStyle = '#f5cfa0';
+                ctx.fillRect(14, -18 - armUp, 7, 16 + armUp);
+
+                // Cabeza cartoon
+                ctx.fillStyle = '#f5cfa0';
+                ctx.beginPath();
+                ctx.arc(0, -26, 15, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Pelo castaño divertido
+                ctx.fillStyle = '#6b3f1d';
+                ctx.beginPath();
+                ctx.arc(0, -31, 15, Math.PI, 0);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(-6, -42, 6, 0, Math.PI * 2);
+                ctx.arc(4, -43, 5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Ojos y sonrisa
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(-6, -28, 3, 4);
+                ctx.fillRect(4, -28, 3, 4);
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.arc(0, -21, 5, 0.2, Math.PI - 0.2);
+                ctx.stroke();
+
+                // Etiqueta de nombre
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.roundRect(-24, 34, 48, 14, 6);
+                ctx.fill();
+                ctx.fillStyle = '#fef08a';
+                ctx.font = 'bold 9.5px Fredoka';
+                ctx.fillText('Bastian', 0, 44);
+
+                ctx.restore();
+            }
+
+            // Amigos ayudantes originales
+            function drawAlly(ally) {
+                ctx.save();
+                const bobY = Math.sin(ally.bob) * 2.5;
+                ctx.translate(ally.x, ally.y + bobY);
+
+                ctx.fillStyle = 'rgba(0,0,0,0.26)';
+                ctx.beginPath();
+                ctx.ellipse(0, 26, 18, 6, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(-11, 8, 22, 11);
+                ctx.fillStyle = '#f5cfa0';
+                ctx.fillRect(-8, 18, 6, 7);
+                ctx.fillRect(2, 18, 6, 7);
+
+                if (ally.shirtType === 'gk') {
+                    // Pulpo #23 con buzo verde genérico
+                    ctx.fillStyle = '#16a34a';
+                    ctx.fillRect(-14, -13, 28, 23);
+                    ctx.fillStyle = '#fef08a';
+                    ctx.fillRect(-14, -13, 5, 23);
+                    ctx.fillRect(9, -13, 5, 23);
+                } else {
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(-14, -13, 28, 23);
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.fillRect(-14, -13, 6, 23);
+                    ctx.fillRect(-2, -13, 4, 23);
+                    ctx.fillRect(8, -13, 6, 23);
+                }
+
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 11px Fredoka';
+                ctx.textAlign = 'center';
+                ctx.fillText(ally.num, 0, 4);
+
+                const armUp = ally.throwAnim > 0 ? 9 : 0;
+                ctx.fillStyle = ally.shirtType === 'gk' ? '#22c55e' : '#f5cfa0';
+                ctx.fillRect(12, -16 - armUp, 6, 14 + armUp);
+
+                ctx.fillStyle = '#f5cfa0';
+                ctx.beginPath();
+                ctx.arc(0, -24, 13, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = ally.hairColor;
+                ctx.beginPath();
+                ctx.arc(0, -28, 13, Math.PI, 0);
+                ctx.fill();
+
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(-5, -26, 2.5, 3.5);
+                ctx.fillRect(3, -26, 2.5, 3.5);
+
+                // Nombre arriba
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+                ctx.beginPath();
+                ctx.roundRect(-28, -52, 56, 14, 5);
+                ctx.fill();
+                ctx.fillStyle = ally.shirtType === 'gk' ? '#4ade80' : '#7dd3fc';
+                ctx.font = 'bold 9.5px Fredoka';
+                ctx.fillText(ally.name, 0, -42);
+
+                ctx.restore();
+            }
+
+            function drawGrandKingBoss(b) {
+                ctx.save();
+                const bob = Math.sin(b.wobble) * 5;
+                ctx.translate(b.x, b.y + bob);
+
+                if (b.hitTimer > 0) ctx.filter = 'brightness(1.8)';
+
+                // Capa roja real
+                ctx.fillStyle = '#991b1b';
+                ctx.beginPath();
+                ctx.moveTo(-48, -18);
+                ctx.lineTo(48, -18);
+                ctx.lineTo(62, 54);
+                ctx.lineTo(-62, 54);
+                ctx.closePath();
+                ctx.fill();
+
+                // Cuerpo
+                ctx.fillStyle = '#dc2626';
+                ctx.beginPath();
+                ctx.roundRect(-36, -22, 72, 62, 14);
+                ctx.fill();
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(-36, 4, 72, 10);
+
+                // Olla gigante
+                ctx.fillStyle = '#334155';
+                ctx.beginPath();
+                ctx.roundRect(-34, 14, 68, 42, 12);
+                ctx.fill();
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                ctx.fillStyle = '#16a34a';
+                ctx.beginPath();
+                ctx.ellipse(0, 18, 28, 8, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Cabeza
+                ctx.fillStyle = '#f1c27d';
+                ctx.beginPath();
+                ctx.arc(0, -34, 24, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath();
+                ctx.arc(0, -24, 20, 0.15, Math.PI - 0.15);
+                ctx.fill();
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(-10, -40, 5, 5);
+                ctx.fillRect(5, -40, 5, 5);
+
+                // Corona dorada
+                ctx.font = '38px serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('👑', 0, -56);
+
+                ctx.restore();
+            }
+
+            function drawBrothCup(p) {
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(Math.sin(p.rotation) * 0.15);
+                ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(-4, -12); ctx.lineTo(-4, -22);
+                ctx.moveTo(4, -12); ctx.lineTo(4, -22);
+                ctx.stroke();
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(0, 0, p.radius - 1, 0, Math.PI);
+                ctx.fill();
+                ctx.fillStyle = '#f59e0b';
+                ctx.beginPath();
+                ctx.ellipse(0, 0, p.radius - 2, 6, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#16a34a';
+                ctx.fillRect(-3, -2, 3, 3);
+                ctx.restore();
+            }
+
+            function drawBossProjectile(bp) {
+                ctx.save();
+                ctx.translate(bp.x, bp.y);
+                ctx.rotate(bp.rot);
+                if (bp.type === 'lid') {
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 16, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#334155';
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+                    ctx.fillStyle = '#0f172a';
+                    ctx.fillRect(-5, -3, 10, 6);
+                } else {
+                    ctx.fillStyle = '#1e293b';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 15, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#84cc16';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, 11, 7, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            function drawObstacle(o) {
+                ctx.save();
+                if (o.type === 'cone') {
+                    ctx.fillStyle = '#f97316';
+                    ctx.beginPath();
+                    ctx.moveTo(o.x + o.w / 2, o.y);
+                    ctx.lineTo(o.x + o.w, o.y + o.h);
+                    ctx.lineTo(o.x, o.y + o.h);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.fillStyle = '#fff';
+                    ctx.fillRect(o.x + 10, o.y + 18, o.w - 20, 8);
+                } else if (o.type === 'table') {
+                    ctx.fillStyle = '#78350f';
+                    ctx.beginPath();
+                    ctx.roundRect(o.x, o.y, o.w, o.h, 8);
+                    ctx.fill();
+                    ctx.fillStyle = '#b45309';
+                    ctx.beginPath();
+                    ctx.roundRect(o.x + 4, o.y + 4, o.w - 8, o.h - 8, 6);
+                    ctx.fill();
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.beginPath();
+                    ctx.arc(o.x + o.w / 2, o.y + o.h / 2, 10, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (o.type === 'trash') {
+                    ctx.fillStyle = '#334155';
+                    ctx.beginPath();
+                    ctx.roundRect(o.x, o.y, o.w, o.h, 8);
+                    ctx.fill();
+                    ctx.fillStyle = '#64748b';
+                    ctx.fillRect(o.x - 3, o.y, o.w + 6, 10);
+                } else if (o.type === 'cart') {
+                    ctx.fillStyle = '#e2e8f0';
+                    ctx.beginPath();
+                    ctx.roundRect(o.x, o.y, o.w, o.h, 8);
+                    ctx.fill();
+                    ctx.strokeStyle = '#334155';
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+                    ctx.font = '24px serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('🛒', o.x + o.w / 2, o.y + o.h / 2 + 8);
+                } else if (o.type === 'ref') {
+                    ctx.fillStyle = '#facc15';
+                    ctx.beginPath();
+                    ctx.roundRect(o.x + 4, o.y + 16, o.w - 8, o.h - 20, 6);
+                    ctx.fill();
+                    ctx.fillStyle = '#0f172a';
+                    ctx.fillRect(o.x + 12, o.y + 16, 6, o.h - 20);
+                    ctx.fillRect(o.x + 26, o.y + 16, 6, o.h - 20);
+                    ctx.fillStyle = '#f5cfa0';
+                    ctx.beginPath();
+                    ctx.arc(o.x + o.w / 2, o.y + 11, 10, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            function drawFan(e) {
+                ctx.save();
+                const bob = Math.sin(e.wobble) * 2.5;
+                ctx.translate(e.x, e.y + bob);
+
+                ctx.fillStyle = 'rgba(0,0,0,0.28)';
+                ctx.beginPath();
+                ctx.ellipse(0, e.h / 2, 18, 6, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = e.shirtColor;
+                ctx.beginPath();
+                ctx.roundRect(-16, -8, 32, 26, 7);
+                ctx.fill();
+
+                ctx.fillStyle = '#f1c27d';
+                ctx.beginPath();
+                ctx.arc(0, -18, 13, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(-5, -20, 3, 3);
+                ctx.fillRect(3, -20, 3, 3);
+
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.roundRect(-30, -48, 60, 18, 6);
+                ctx.fill();
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 9.5px Fredoka';
+                ctx.textAlign = 'center';
+                ctx.fillText(e.hp > 1 ? 'x2 CALDO' : e.callText, 0, -36);
+
+                ctx.restore();
+            }
+
+            function draw() {
+                ctx.clearRect(0, 0, GAME_W, GAME_H);
+                drawArgentineStreet();
+
+                for (const o of obstacles) drawObstacle(o);
+                if (boss) drawGrandKingBoss(boss);
+                for (const e of enemies) drawFan(e);
+                for (const p of projectiles) drawBrothCup(p);
+                for (const bp of bossProjectiles) drawBossProjectile(bp);
+                for (const ally of allies) drawAlly(ally);
+                drawBastian(player.x, player.y);
+
+                for (const pt of particles) {
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+                    ctx.font = `${pt.size}px serif`;
+                    ctx.textAlign = 'center';
+                    ctx.fillText(pt.emoji, pt.x, pt.y);
+                    ctx.restore();
+                }
+
+                for (const ft of floatingTexts) {
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+                    ctx.font = 'bold 16px Fredoka';
+                    ctx.textAlign = 'center';
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 4;
+                    ctx.strokeText(ft.text, ft.x, ft.y);
+                    ctx.fillStyle = ft.color;
+                    ctx.fillText(ft.text, ft.x, ft.y);
+                    ctx.restore();
+                }
+
+                if (state === 'win') {
+                    for (const c of confetti) {
+                        ctx.save();
+                        ctx.translate(c.x, c.y);
+                        ctx.rotate(c.rot);
+                        ctx.fillStyle = c.color;
+                        ctx.fillRect(-c.size / 2, -c.size / 2, c.size, c.size * 0.6);
+                        ctx.restore();
+                    }
+                }
+
+                if (hitFlash > 0) {
+                    ctx.fillStyle = `rgba(239, 68, 68, ${hitFlash * 0.65})`;
+                    ctx.fillRect(0, 0, GAME_W, GAME_H);
+                }
+            }
+
+            function gameLoop(ts) {
+                if (!lastTime) lastTime = ts;
+                const dt = Math.min(0.05, (ts - lastTime) / 1000);
+                lastTime = ts;
+                update(dt);
+                draw();
+                requestAnimationFrame(gameLoop);
+            }
+
+            drawArgentineStreet();
+            drawBastian(player.x, player.y);
+            requestAnimationFrame(gameLoop);
+        });
+    </script>
+</body>
+</html>
